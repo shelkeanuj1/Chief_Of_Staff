@@ -1,0 +1,60 @@
+# ── Secrets & credentials ────────────────────────────────────────────────────
+.env
+credentials.json
+gcp-oauth.keys.json
+gmail-mcp-server/gcp-oauth.keys.json
+gmail-mcp-server/mcp-config.json
+
+# Gmail MCP server token store (written by `node dist/index.js auth`)
+gmail-mcp-server/$HOME/
+$HOME/
+
+# ── Runtime data (generated, not source) ─────────────────────────────────────
+action_log.json
+approved_drafts.json
+
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# ── Node / gmail-mcp-server ───────────────────────────────────────────────────
+gmail-mcp-server/node_modules/
+gmail-mcp-server/dist/
+gmail-mcp-server/$HOME/
+node_modules/
+
+# ── Streamlit ─────────────────────────────────────────────────────────────────
+.streamlit/secrets.toml
+
+# ── OS & editor junk ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.code-workspace
+
+# ── Miscellaneous artefacts left over from runtime ───────────────────────────
+python
+generate_proof_markdown({}/
+[])/

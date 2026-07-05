@@ -1,0 +1,62 @@
+[
+    {
+        "id": "thread-001",
+        "subject": "PRODUCTION ISSUE: Payment gateway down — urgent action required",
+        "messages": [
+            {
+                "from": "Neha Sharma (Site Reliability)",
+                "date": "2026-06-23 09:14",
+                "body": "Team,\n\nThe payment gateway started returning 503 errors at 09:02 IST. About 40% of checkout traffic is failing. I've traced it to our upstream provider Stripe reporting 'service degradation' on their status page.\n\nWe need to:\n1. Decide if we should flip the fallback to Razorpay immediately\n2. Notify customer support about the expected resolution timeline\n3. Post a status page update\n\nThis is blocking revenue — please respond ASAP."
+            }
+        ]
+    },
+    {
+        "id": "thread-002",
+        "subject": "Q3 Performance Feedback — due this Friday",
+        "messages": [
+            {
+                "from": "Rajan Mehta (Engineering Manager)",
+                "date": "2026-06-22 14:30",
+                "body": "Hi everyone,\n\nIt's that time again — Q3 performance review cycle is opening. I need each of you to submit self-feedback by EOD Friday.\n\nPlease include:\n- Top 3 accomplishments this quarter\n- Areas where you'd like to grow\n- Any blockers or support you need from me\n\nKeep it to about half a page. Happy to chat if you want to discuss in person first.\n\nThanks,\nRajan"
+            }
+        ]
+    },
+    {
+        "id": "thread-003",
+        "subject": "Weekly Standup Notes — June 23",
+        "messages": [
+            {
+                "from": "Priya (Scrum Master)",
+                "date": "2026-06-23 10:00",
+                "body": "Hi all,\n\nHere are the standup notes from today's sync:\n\n**What we accomplished yesterday:**\n- Deployed v2.8.1 to staging (Ankit)\n- Completed API rate limiting spike (Sneha)\n- Drafted OKR for H2 (Arjun)\n\n**Today's priorities:**\n- Regression testing on staging before Fri release\n- Finalise vendor evaluation scorecard\n- Start migration script for legacy data\n\n**Blockers:**\n- DevOps capacity is tight this sprint\n- Waiting on legal for the DataSync contract\n\nNo action needed from your side — just FYI. Let me know if I missed anything.\n\nCheers,\nPriya"
+            }
+        ]
+    },
+    {
+        "id": "thread-004",
+        "subject": "Contract Renewal — Acme Corp Vendor Agreement",
+        "messages": [
+            {
+                "from": "Vikram Singh (Procurement)",
+                "date": "2026-06-21 11:45",
+                "body": "Hi,\n\nWe're approaching the renewal date for our Acme Corp vendor agreement (current term ends July 15). Their account manager reached out about updated pricing.\n\nKey changes in the new proposal:\n- 12% increase in annual licence fee\n- Added clause for auto-renewal (we removed this last year intentionally)\n- SLA response times reduced from 4hrs to 2hrs (good)\n\nCan you review the attached proposal and let me know if you're comfortable with the terms? Particularly interested in your take on the pricing increase — is the value still there from your side?\n\nDeadline for signature is July 5.\n\nThanks,\nVikram"
+            },
+            {
+                "from": "Vikram Singh (Procurement)",
+                "date": "2026-06-22 09:30",
+                "body": "Friendly ping on this — the Acme Corp deadline is approaching and I need your input before I negotiate further. Happy to jump on a 15-min call if easier."
+            }
+        ]
+    },
+    {
+        "id": "thread-005",
+        "subject": "Design Review: New Dashboard Layout — your feedback needed",
+        "messages": [
+            {
+                "from": "Aisha Kapoor (Product Designer)",
+                "date": "2026-06-23 08:00",
+                "body": "Hey team,\n\nI've finished the first draft of the redesigned dashboard layout based on our user research sessions. The key changes:\n- Moved the metrics summary to the top (most-used info first)\n- Added a configurable widget area\n- Simplified the navigation sidebar\n\nI'd love to get your feedback before we invest in high-fidelity mocks. Could we do a 30-minute walkthrough this week?\n\nI've got slots open:\n- Thursday 2-4 PM\n- Friday 10 AM-12 PM\n\nLet me know what works!\n\n— Aisha"
+            }
+        ]
+    }
+]
