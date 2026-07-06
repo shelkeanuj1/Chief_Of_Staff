@@ -175,6 +175,13 @@ def parse_meeting_request(thread: dict) -> dict:
         ``{"parsing_error": "…"}``  (never raises an exception).
     """
     api_key = os.environ.get("GEMINI_API_KEY")
+    # Also check st.secrets for Streamlit Cloud deployments
+    if not api_key:
+        try:
+            import streamlit as st
+            api_key = st.secrets.get("GEMINI_API_KEY")
+        except Exception:
+            pass
     if not api_key:
         return {"parsing_error": "GEMINI_API_KEY not set in environment."}
 

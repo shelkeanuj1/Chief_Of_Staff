@@ -5,10 +5,20 @@ import google.generativeai as genai
 
 from context_builder import assemble_context
 
-
-# Load API key from .env
 load_dotenv()
-API_KEY = os.getenv("GEMINI_API_KEY")
+
+def _get_api_key() -> str | None:
+    """Return GEMINI_API_KEY from st.secrets (Streamlit Cloud) or env/.env."""
+    try:
+        import streamlit as st
+        key = st.secrets.get("GEMINI_API_KEY")
+        if key:
+            return key
+    except Exception:
+        pass
+    return os.getenv("GEMINI_API_KEY")
+
+API_KEY = _get_api_key()
 
 MODEL_NAME = "gemini-2.5-flash"
 

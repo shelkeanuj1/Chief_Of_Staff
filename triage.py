@@ -4,7 +4,18 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
+def _get_api_key() -> str | None:
+    """Return GEMINI_API_KEY from st.secrets (Streamlit Cloud) or env/.env."""
+    try:
+        import streamlit as st
+        key = st.secrets.get("GEMINI_API_KEY")
+        if key:
+            return key
+    except Exception:
+        pass
+    return os.environ.get("GEMINI_API_KEY")
+
+genai.configure(api_key=_get_api_key())
 model = genai.GenerativeModel("gemini-2.0-flash")
 
 

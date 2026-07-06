@@ -5,12 +5,20 @@ import os
 import re
 from email.mime.text import MIMEText
 
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
+
+# mcp is only needed for fetch_threads (the MCP stdio path).
+# Import it lazily inside fetch_threads so that environments without Node.js
+# or the mcp package (e.g. Streamlit Cloud) can still import engine.py and
+# use send_reply / _get_gmail_service without crashing.
+try:
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    _MCP_AVAILABLE = True
+except ImportError:
+    _MCP_AVAILABLE = False
 
 # Path to the Gmail MCP server (from your Cline MCP settings)
 GMAIL_SERVER_PATH = r"C:\Users\ANUJ\new_project\cheif_of_staff\gmail-mcp-server\dist\index.js"
@@ -256,6 +264,13 @@ def fetch_threads(max_results: int = 20) -> list[dict]:
         from engine import fetch_threads
         threads = fetch_threads()
     """
+    if not _MCP_AVAILABLE:
+        raise RuntimeError(
+            "The 'mcp' package is not installed and Node.js is not available in "
+            "this environment. Gmail fetching via the MCP server requires a local "
+            "setup. Use 'Sample threads for demo' mode instead, or run the app locally."
+        )
+
     async def _fetch():
         server_params = StdioServerParameters(
             command="node",
