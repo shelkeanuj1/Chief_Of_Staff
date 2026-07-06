@@ -89,18 +89,22 @@ def _extract_text(resp) -> str:
 
 
 # ------------------------------------------------------------------
-# Gmail API credentials (reuses the Gmail MCP server's OAuth flow)
+# Gmail API credentials
+# Supports two environments:
+#   Local:            reads token files from ~/.gmail-mcp/
+#   Streamlit Cloud:  reads token fields from st.secrets
 # ------------------------------------------------------------------
 
 GMAIL_USER_ID = "me"
 SCOPES = [
-    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.modify",
     "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/gmail.settings.basic",
     "https://www.googleapis.com/auth/calendar",
 ]
 
-# Same config directory as the Gmail MCP server
-_GMAIL_MCP_CONFIG = os.path.join(os.path.expanduser("~"), ".gmail-mcp")
+# Local file paths (used when running locally)
+_GMAIL_MCP_CONFIG      = os.path.join(os.path.expanduser("~"), ".gmail-mcp")
 _GMAIL_CREDENTIALS_PATH = os.environ.get(
     "GMAIL_CREDENTIALS_PATH",
     os.path.join(_GMAIL_MCP_CONFIG, "credentials.json"),
@@ -112,56 +116,71 @@ _GMAIL_OAUTH_KEYS_PATH = os.environ.get(
 
 
 def _get_gmail_service():
-    """Build a Gmail API service reusing the Gmail MCP server's OAuth credentials.
+    """Build an authenticated Gmail API service.
 
-    1. Reads ``gcp-oauth.keys.json`` for ``client_id`` / ``client_secret``.
-    2. Reads ``credentials.json`` for the user's access/refresh tokens (created
-       by running ``node dist/index.js auth`` in the ``gmail-mcp-server`` folder).
-    3. Builds a valid ``Credentials`` object, refreshing the token if expired.
-    4. Returns a ``googleapiclient.discovery.Resource`` for the Gmail API.
+    Credential resolution order
+    ---------------------------
+    1. Streamlit secrets  (``st.secrets`` — used on Streamlit Cloud)
+       Expected keys:
+           GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET,
+           GMAIL_ACCESS_TOKEN, GMAIL_REFRESH_TOKEN
+    2. Local files  (``~/.gmail-mcp/`` — used when running locally)
+       Reads ``gcp-oauth.keys.json`` + ``credentials.json``.
     """
-    # -- Load OAuth client keys (needed for client_id / client_secret) ----------
-    if not os.path.exists(_GMAIL_OAUTH_KEYS_PATH):
-        raise RuntimeError(
-            "Gmail OAuth keys not found. Please place gcp-oauth.keys.json "
-            f"in {_GMAIL_MCP_CONFIG}.\n\n"
-            "1. Go to https://console.cloud.google.com/apis/credentials\n"
-            "2. Create an OAuth 2.0 Client ID (Desktop app)\n"
-            "3. Download the JSON and save it as:\n"
-            f"   {_GMAIL_OAUTH_KEYS_PATH}"
-        )
+    client_id     = None
+    client_secret = None
+    access_token  = None
+    refresh_token = None
+    granted_scopes = SCOPES
 
-    with open(_GMAIL_OAUTH_KEYS_PATH) as f:
-        keys_data = json.load(f)
-    keys = keys_data.get("installed") or keys_data.get("web")
-    client_id = keys["client_id"]
-    client_secret = keys["client_secret"]
+    # ── Try Streamlit secrets first ──────────────────────────────────────
+    try:
+        import streamlit as st
+        s = st.secrets
+        if s.get("GMAIL_CLIENT_ID") and s.get("GMAIL_REFRESH_TOKEN"):
+            client_id     = s["GMAIL_CLIENT_ID"]
+            client_secret = s["GMAIL_CLIENT_SECRET"]
+            access_token  = s.get("GMAIL_ACCESS_TOKEN", "")
+            refresh_token = s["GMAIL_REFRESH_TOKEN"]
+            scope_str     = s.get("GMAIL_SCOPE", "")
+            if scope_str:
+                granted_scopes = scope_str.split()
+    except Exception:
+        pass
 
-    # -- Load user tokens (created by the MCP server auth flow) -----------------
-    if not os.path.exists(_GMAIL_CREDENTIALS_PATH):
-        raise RuntimeError(
-            "Gmail credentials not found. Please authenticate first:\n\n"
-            f"  cd gmail-mcp-server\n"
-            f"  node dist/index.js auth\n\n"
-            "This will open your browser to grant access. "
-            f"Tokens will be saved to {_GMAIL_CREDENTIALS_PATH}."
-        )
+    # ── Fall back to local files ─────────────────────────────────────────
+    if client_id is None:
+        if not os.path.exists(_GMAIL_OAUTH_KEYS_PATH):
+            raise RuntimeError(
+                "Gmail OAuth keys not found.\n"
+                "Local: place gcp-oauth.keys.json in ~/.gmail-mcp/\n"
+                "Cloud: set GMAIL_CLIENT_ID / GMAIL_CLIENT_SECRET in st.secrets"
+            )
+        with open(_GMAIL_OAUTH_KEYS_PATH) as f:
+            keys_data = json.load(f)
+        keys          = keys_data.get("installed") or keys_data.get("web")
+        client_id     = keys["client_id"]
+        client_secret = keys["client_secret"]
 
-    with open(_GMAIL_CREDENTIALS_PATH) as f:
-        token_data = json.load(f)
+        if not os.path.exists(_GMAIL_CREDENTIALS_PATH):
+            raise RuntimeError(
+                "Gmail credentials not found.\n"
+                "Run:  cd gmail-mcp-server && node dist/index.js auth\n"
+                "Or set GMAIL_REFRESH_TOKEN in st.secrets for cloud deployment."
+            )
+        with open(_GMAIL_CREDENTIALS_PATH) as f:
+            token_data = json.load(f)
 
-    # Use the scopes that were actually granted during the OAuth flow.
-    # The token in credentials.json records the real granted scopes as a
-    # space-separated string; splitting it avoids the "invalid_scope" error
-    # that occurs when the Credentials object is built with a scope list that
-    # doesn't exactly match what Google issued the token for.
-    granted_scopes = token_data.get("scope", "").split()
-    if not granted_scopes:
-        granted_scopes = SCOPES  # fallback if field is absent
+        access_token  = token_data.get("access_token", "")
+        refresh_token = token_data.get("refresh_token", "")
+        scope_str     = token_data.get("scope", "")
+        if scope_str:
+            granted_scopes = scope_str.split()
 
+    # ── Build Credentials object ─────────────────────────────────────────
     creds = Credentials(
-        token=token_data.get("access_token"),
-        refresh_token=token_data.get("refresh_token"),
+        token=access_token,
+        refresh_token=refresh_token,
         token_uri="https://oauth2.googleapis.com/token",
         client_id=client_id,
         client_secret=client_secret,
@@ -171,13 +190,19 @@ def _get_gmail_service():
     # Refresh if expired
     if not creds.valid:
         creds.refresh(GoogleRequest())
-        # Save refreshed tokens back to the MCP credentials file
-        token_data["access_token"] = creds.token
-        token_data["expiry_date"] = (
-            creds.expiry.timestamp() * 1000 if creds.expiry else None
-        )
-        with open(_GMAIL_CREDENTIALS_PATH, "w") as f:
-            json.dump(token_data, f, indent=2)
+        # Persist refreshed token back to local file (no-op on cloud)
+        if os.path.exists(_GMAIL_CREDENTIALS_PATH):
+            try:
+                with open(_GMAIL_CREDENTIALS_PATH) as f:
+                    token_data = json.load(f)
+                token_data["access_token"] = creds.token
+                token_data["expiry_date"]  = (
+                    creds.expiry.timestamp() * 1000 if creds.expiry else None
+                )
+                with open(_GMAIL_CREDENTIALS_PATH, "w") as f:
+                    json.dump(token_data, f, indent=2)
+            except Exception:
+                pass
 
     return build("gmail", "v1", credentials=creds)
 
@@ -246,91 +271,76 @@ def send_reply(
 
 
 # ------------------------------------------------------------------
-# Public API (MCP-based)
+# Public API  (direct Gmail REST — no Node.js / MCP server required)
 # ------------------------------------------------------------------
 
 def fetch_threads(max_results: int = 20) -> list[dict]:
-    """Fetch the last *max_results* inbox threads via the Gmail MCP server.
+    """Fetch the last *max_results* inbox threads via the Gmail REST API.
 
-    Returns a list of dictionaries, each containing:
-        thread_id  – Gmail thread ID
-        sender     – From address
-        subject    – Email subject
-        snippet    – Short preview (from body text, ~150 chars)
-        date       – Date string
+    Works in every environment — local, Docker, Streamlit Cloud — as long
+    as valid credentials are available (local files or st.secrets).
 
-    This function is synchronous – just call it directly:
-
-        from engine import fetch_threads
-        threads = fetch_threads()
+    Returns a list of dicts:
+        thread_id, sender, subject, snippet, date
     """
-    if not _MCP_AVAILABLE:
-        raise RuntimeError(
-            "The 'mcp' package is not installed and Node.js is not available in "
-            "this environment. Gmail fetching via the MCP server requires a local "
-            "setup. Use 'Sample threads for demo' mode instead, or run the app locally."
-        )
+    service      = _get_gmail_service()
+    seen_threads: set[str] = set()
+    results:      list[dict] = []
 
-    async def _fetch():
-        server_params = StdioServerParameters(
-            command="node",
-            args=[GMAIL_SERVER_PATH],
-        )
+    # List message IDs from inbox (fetch 4× so dedup still yields max_results)
+    batch_size = min(max_results * 4, 100)
+    list_resp  = (
+        service.users()
+        .messages()
+        .list(userId=GMAIL_USER_ID, labelIds=["INBOX"], maxResults=batch_size)
+        .execute()
+    )
+    items = list_resp.get("messages", [])
 
-        async with stdio_client(server_params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
+    for item in items:
+        if len(results) >= max_results:
+            break
 
-                seen_threads: set[str] = set()
-                threads: list[dict] = []
+        msg_id = item["id"]
+        try:
+            msg = (
+                service.users()
+                .messages()
+                .get(
+                    userId=GMAIL_USER_ID,
+                    id=msg_id,
+                    format="metadata",
+                    metadataHeaders=["Subject", "From", "Date"],
+                )
+                .execute()
+            )
+        except Exception:
+            continue
 
-                # Fetch enough messages to get the desired number of unique
-                # threads. We request more than needed because multiple messages
-                # can belong to the same thread. A factor of 4x typically covers
-                # the dedup ratio. Capped at 60 to avoid Gmail API rate limits.
-                batch_size = min(max_results * 4, 60)
+        thread_id = msg.get("threadId", msg_id)
+        if thread_id in seen_threads:
+            continue
+        seen_threads.add(thread_id)
 
-                resp = await session.call_tool("search_emails", {
-                    "query": "in:inbox",
-                    "maxResults": batch_size,
-                })
-                text = _extract_text(resp)
-                messages = _parse_search_results(text)
+        # Parse headers
+        headers = {
+            h["name"]: h["value"]
+            for h in msg.get("payload", {}).get("headers", [])
+        }
 
-                for msg in messages:
-                    if len(threads) >= max_results:
-                        break
+        # Use the Gmail-provided snippet (already plain text, ~100 chars)
+        snippet = msg.get("snippet", "")
+        clean   = re.sub(r"\s+", " ", snippet).strip()
 
-                    msg_id = msg.get("id", "")
-                    if not msg_id:
-                        continue
+        results.append({
+            "thread_id": thread_id,
+            "sender":    headers.get("From",    ""),
+            "subject":   headers.get("Subject", "(no subject)"),
+            "snippet":   clean,
+            "date":      headers.get("Date",    ""),
+        })
 
-                    try:
-                        detail_resp = await session.call_tool("read_email", {
-                            "messageId": msg_id,
-                        })
-                    except Exception:
-                        continue
-
-                    detail_text = _extract_text(detail_resp)
-                    detail = _parse_read_email_result(detail_text)
-                    tid = detail.get("thread_id", "") or msg_id
-
-                    if tid in seen_threads:
-                        continue
-                    seen_threads.add(tid)
-
-                    threads.append({
-                        "thread_id": tid,
-                        "sender": detail.get("from") or msg.get("from", ""),
-                        "subject": detail.get("subject") or msg.get("subject", "(no subject)"),
-                        "snippet": detail.get("snippet", ""),
-                        "date": detail.get("date") or msg.get("date", ""),
-                    })
-
-                return threads
-
-    return asyncio.run(_fetch())
+    return results
 
 
 # ------------------------------------------------------------------
